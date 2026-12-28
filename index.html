@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04040b">
+<title>Tähtikynä</title>
+<style>
+  :root {
+    --tausta: #04040b;
+    --pinta: #0e0d1c;
+    --viiva: #2b2946;
+    --teksti: #ece9f7;
+    --himmea: #a9a4c6;
+    --vety: #ff6f8e;
+    --turkoosi: #58d6d3;
+    --kulta: #f3c777;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--tausta); color: var(--teksti); }
+  body {
+    font: 400 1rem/1.55 "Avenir Next", Avenir, "Segoe UI Variable Text", "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif;
+    overflow: hidden;
+  }
+  #tila { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  #tila.piirtotila { cursor: none; }
+  #tila.katselu { cursor: grabbing; }
+  [hidden] { display: none !important; }
+
+  /* ---------- aloitussivu ---------- */
+  #alku { position: fixed; inset: 0; z-index: 2; overflow-y: auto; background: var(--tausta); }
+  .palsta {
+    max-width: 46rem; margin: 0 auto;
+    padding: max(1.5rem, env(safe-area-inset-top)) 1.25rem max(2.5rem, env(safe-area-inset-bottom));
+  }
+  h1 { margin: 0 -1.25rem; }
+  #otsikko { display: block; width: 100%; height: clamp(8rem, 30vw, 14rem); }
+  .johdanto { margin: 0 0 1.5rem; max-width: 34rem; font-size: 1.125rem; color: var(--himmea); text-wrap: pretty; }
+  .napit { display: flex; flex-wrap: wrap; gap: .75rem; }
+  button {
+    font: inherit; color: var(--teksti); background: var(--pinta);
+    border: 1px solid var(--viiva); border-radius: .5rem;
+    min-height: 2.75rem; padding: .5rem 1rem; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--himmea); }
+  button:focus-visible { outline: 2px solid var(--turkoosi); outline-offset: 2px; }
+  button:disabled { color: var(--himmea); cursor: default; }
+  button.paa { background: var(--vety); border-color: var(--vety); color: #1d0710; font-weight: 600; min-height: 3.25rem; padding: .5rem 1.5rem; }
+  button.paa:hover:not(:disabled) { background: #ff8ba4; border-color: #ff8ba4; }
+  button.paa:disabled { background: var(--pinta); border-color: var(--viiva); color: var(--himmea); font-weight: 400; }
+  button.iso { min-height: 3.25rem; padding: .5rem 1.25rem; }
+  #ilmoitus { min-height: 1.5rem; margin: .75rem 0 0; color: var(--kulta); }
+
+  h2 { font-size: 1.125rem; font-weight: 600; margin: 0 0 .5rem; }
+  .ohjaimet { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1.5rem 2.5rem; margin-top: 2rem; }
+  dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: .375rem 1rem; }
+  dt { color: var(--turkoosi); font-weight: 600; }
+  .oikea dt { color: var(--vety); }
+  dd { margin: 0; }
+  .osio { margin-top: 2rem; }
+  .osio p { margin: 0; color: var(--himmea); max-width: 38rem; }
+  #lista { list-style: none; margin: 0; padding: 0; }
+  #lista li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .625rem 0; border-top: 1px solid var(--viiva); }
+  #lista .kuvaus { flex: 1 1 14rem; font-variant-numeric: tabular-nums; }
+  #lista .kuvaus span { color: var(--himmea); }
+
+  /* ---------- hiiri- ja kosketustilan palkki ---------- */
+  #palkki {
+    position: fixed; z-index: 1; left: 0; right: 0; bottom: 0;
+    padding: .5rem .5rem max(.5rem, env(safe-area-inset-bottom));
+    display: flex; flex-wrap: wrap; justify-content: center; gap: .375rem;
+    pointer-events: none;
+  }
+  #palkki button { pointer-events: auto; background: rgba(14, 13, 28, .85); padding: .375rem .75rem; font-size: .9375rem; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  #palkki kbd { font: inherit; font-size: .8125rem; color: var(--himmea); margin-left: .375rem; }
+  #palkki #kasvata { border-color: var(--kulta); touch-action: none; }
+  #vihje {
+    position: fixed; z-index: 1; top: max(.75rem, env(safe-area-inset-top)); left: 1rem; right: 1rem; text-align: center;
+    color: var(--himmea); pointer-events: none; transition: opacity .6s; text-wrap: balance;
+  }
+  @media (hover: none) { #palkki kbd { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="tila" tabindex="-1" aria-label="Kolmiulotteinen avaruus, johon piirretään tähtiä"></canvas>
+
+<div id="palkki" hidden>
+  <button id="nKumoa" type="button">Kumoa veto<kbd>A</kbd></button>
+  <button id="nPaletti" type="button">Vaihda värit<kbd>B</kbd></button>
+  <button id="nTyyppi" type="button"><span id="tyyppiTeksti">Aurinko</span><kbd>X</kbd></button>
+  <button id="kasvata" type="button">Kasvata pohjassa<kbd>E</kbd></button>
+  <button id="nPoista" type="button">Poista kappale<kbd>Y</kbd></button>
+  <button id="nLopeta" type="button">Lopeta<kbd>Esc</kbd></button>
+</div>
+<div id="vihje" role="status" hidden></div>
+
+<main id="alku">
+  <div class="palsta">
+    <h1 aria-label="Tähtikynä"><canvas id="otsikko" aria-hidden="true"></canvas></h1>
+    <p class="johdanto">Edessäsi on tyhjä, musta avaruus. Kirjoita taivaalle tähdillä ja kasvata sinne aurinkoja ja planeettoja.</p>
+    <div class="napit">
+      <button id="nVR" class="paa" type="button" disabled>Ladataan…</button>
+      <button id="nHiiri" class="iso" type="button" disabled>Kokeile hiirellä tai sormella</button>
+      <button id="nUusi" class="iso" type="button" hidden>Aloita tyhjältä</button>
+    </div>
+    <p id="ilmoitus" role="status"></p>
+
+    <div class="ohjaimet">
+      <section class="oikea">
+        <h2>Oikea ohjain: tähtikynä</h2>
+        <dl>
+          <dt>Liipaisin</dt><dd>Sytytä tähtiä</dd>
+          <dt>A</dt><dd>Kumoa viimeisin veto</dd>
+          <dt>B</dt><dd>Vaihda väripaletti</dd>
+        </dl>
+      </section>
+      <section>
+        <h2>Vasen ohjain: taivaankappaleet</h2>
+        <dl>
+          <dt>Liipaisin</dt><dd>Kasvata, vapauta paikalleen</dd>
+          <dt>Sauva</dt><dd>Eteen kauemmas, taakse lähemmäs</dd>
+          <dt>X</dt><dd>Vaihda aurinko tai planeetta</dd>
+          <dt>Y</dt><dd>Poista viimeisin kappale</dd>
+        </dl>
+      </section>
+    </div>
+
+    <section class="osio">
+      <h2>Hiirellä ja sormella</h2>
+      <p>Vasen painike piirtää ja oikea kääntää katsetta. Rulla muuttaa kappaleen etäisyyttä. Kosketusnäytöllä yksi sormi piirtää ja kaksi kääntää.</p>
+    </section>
+
+    <section class="osio" id="teokset" hidden>
+      <h2>Tallennetut teokset</h2>
+      <ul id="lista"></ul>
+    </section>
+  </div>
+</main>
+
+<script type="module">
+/* =====================================================================
+   TÄHTIKYNÄ: WebXR-piirtokokemus Meta Quest 2:lle
+   Three.js r180 ladataan CDN:stä, varalla toinen CDN.
+   ===================================================================== */
+
+const $ = (id) => document.getElementById(id);
+const canvas = $('tila');
+const RAUHALLINEN = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- 1. Asetukset: näitä on turvallista säätää ---------- */
+const MAX_TAHDET = 20000;
+const MAX_AURINGOT = 4;
+const MAX_PLANEETAT = 12;
+const KAISTA_ASTE = 1.5;        // vedon leveys taivaalla
+const TIHEYS = 9;               // tähteä yhtä vedon astetta kohti
+const SYTTYMISAIKA = 0.5;       // sekuntia
+const VARIKIERTO_ASTE = 75;     // näin pitkä veto käy koko paletin läpi
+const KULTAA = 0.06;            // kultaisten tähtien osuus
+const ETAISYYS_MIN = 0.5;
+const ETAISYYS_MAX = 60;
+const TALLENNUKSIA = 5;         // montako viimeisintä teosta säilytetään
+
+/* ---------- 2. Kirjaston lataus ---------- */
+const CDN = [
+  'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js',
+  'https://unpkg.com/three@0.180.0/build/three.module.min.js'
+];
+let THREE = null;
+for (const osoite of CDN) {
+  try { THREE = await import(osoite); break; } catch (e) { console.warn('CDN ei vastannut:', osoite, e); }
+}
+if (!THREE) {
+  $('nVR').textContent = 'Lataus epäonnistui';
+  $('ilmoitus').textContent = 'Three.js-kirjastoa ei saatu ladattua. Tarkista verkkoyhteys ja lataa sivu uudelleen.';
+  throw new Error('Three.js puuttuu');
+}
+
+/* ---------- 3. Apurit ---------- */
+const RAD = Math.PI / 180;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const nyt = () => performance.now() / 1000;
+
+// Siemenluvusta toistuva satunnaisuus: tallennettu planeetta näyttää avattaessa samalta.
+function arpoja(siemen) {
+  let s = siemen >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hex = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
+const hexV = (h) => new THREE.Vector3(...hex(h));
+
+/* ---------- 4. Näkymä ---------- */
+// Kaikki varjostimet kirjoittavat värin suoraan näytön väriavaruudessa,
+// joten värinhallintaa ei tarvita.
+THREE.ColorManagement.enabled = false;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch (e) {
+  $('nVR').textContent = 'Ei käytettävissä';
+  $('ilmoitus').textContent = 'Selain ei saanut 3D-grafiikkaa (WebGL 2) käyttöön.';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setClearColor(0x020206, 1);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local');   // origo on katsojan päässä: ei lattiaa
+renderer.xr.setFoveation(0.5);
+
+const scene = new THREE.Scene();
+const NAKOKENTTA = 70;
+const camera = new THREE.PerspectiveCamera(NAKOKENTTA, 1, 0.02, 400);
+scene.add(camera);
+
+const uAika = { value: 0 };       // yhteinen kello varjostimille
+
+/* ---------- 5. Kohinatekstuuri ----------
+   Jatkuvasti toistuva 3D-kohina. Alfa = arvo, RGB = kaltevuus.
+   Yksi haku antaa sekä pinnan korkeuden että muodon, mikä säästää GPU:ta. */
+function teeKohina() {
+  const N = 64;
+  const satunnainen = arpoja(20260714);
+  const arvot = new Float32Array(N * N * N);
+  let paino = 1;
+  for (const jakso of [4, 8, 16]) {
+    const g = new Float32Array(jakso * jakso * jakso * 3);
+    for (let i = 0; i < g.length; i += 3) {
+      const z = satunnainen() * 2 - 1, a = satunnainen() * Math.PI * 2, r = Math.sqrt(1 - z * z);
+      g[i] = r * Math.cos(a); g[i + 1] = r * Math.sin(a); g[i + 2] = z;
+    }
+    // Akselikohtaiset arvot valmiiksi
+    const i0 = new Int32Array(N), i1 = new Int32Array(N), f = new Float32Array(N), s = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      const x = i * jakso / N;
+      i0[i] = Math.floor(x); i1[i] = (i0[i] + 1) % jakso;
+      f[i] = x - i0[i];
+      s[i] = f[i] * f[i] * f[i] * (f[i] * (f[i] * 6 - 15) + 10);
+    }
+    const piste = (X, Y, Z, dx, dy, dz) => {
+      const k = (Z * jakso + Y) * jakso * 3 + X * 3;
+      return g[k] * dx + g[k + 1] * dy + g[k + 2] * dz;
+    };
+    let o = 0;
+    for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o++) {
+      const X0 = i0[x], X1 = i1[x], Y0 = i0[y], Y1 = i1[y], Z0 = i0[z], Z1 = i1[z];
+      const fx = f[x], fy = f[y], fz = f[z], sx = s[x], sy = s[y], sz = s[z];
+      const a = piste(X0, Y0, Z0, fx, fy, fz), b = piste(X1, Y0, Z0, fx - 1, fy, fz);
+      const c = piste(X0, Y1, Z0, fx, fy - 1, fz), d = piste(X1, Y1, Z0, fx - 1, fy - 1, fz);
+      const e = piste(X0, Y0, Z1, fx, fy, fz - 1), h = piste(X1, Y0, Z1, fx - 1, fy, fz - 1);
+      const k = piste(X0, Y1, Z1, fx, fy - 1, fz - 1), l = piste(X1, Y1, Z1, fx - 1, fy - 1, fz - 1);
+      const p = a + (b - a) * sx, q = c + (d - c) * sx, r = e + (h - e) * sx, t = k + (l - k) * sx;
+      const u = p + (q - p) * sy, v = r + (t - r) * sy;
+      arvot[o] += (u + (v - u) * sz) * paino;
+    }
+    paino *= 0.5;
+  }
+  let min = Infinity, max = -Infinity;
+  for (const v of arvot) { if (v < min) min = v; if (v > max) max = v; }
+  const data = new Uint8Array(N * N * N * 4);
+  const vali = max - min, M = N - 1;
+  const arvo = (x, y, z) => (arvot[((z & M) * N + (y & M)) * N + (x & M)] - min) / vali;
+  let o = 0;
+  for (let z = 0; z < N; z++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++, o += 4) {
+    data[o]     = clamp((arvo(x + 1, y, z) - arvo(x - 1, y, z)) * 2 + 0.5, 0, 1) * 255;
+    data[o + 1] = clamp((arvo(x, y + 1, z) - arvo(x, y - 1, z)) * 2 + 0.5, 0, 1) * 255;
+    data[o + 2] = clamp((arvo(x, y, z + 1) - arvo(x, y, z - 1)) * 2 + 0.5, 0, 1) * 255;
+    data[o + 3] = arvo(x, y, z) * 255;
+  }
+  const t = new THREE.Data3DTexture(data, N, N, N);
+  t.format = THREE.RGBAFormat;
+  t.type = THREE.UnsignedByteType;
+  t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+const kohina = teeKohina();
+renderer.initTexture(kohina);
+const uKohina = { value: kohina };
+
+/* ---------- 6. Väripaletit ---------- */
+const PALETIT = [
+  { nimi: 'Sumu',        varit: [0xff3350, 0xff6fae, 0xa95cff, 0x4a7dff, 0x35dcd2, 0x5a6bff, 0xd25cf0] },
+  { nimi: 'Vetypilvi',   varit: [0xff2a45, 0xff5470, 0xff86b8, 0xe05cc8, 0xff4a66] },
+  { nimi: 'Syvä sini',   varit: [0x3b62ff, 0x3fa9ff, 0x38e0d0, 0x5a7bff, 0x8a5cff] },
+  { nimi: 'Orvokkiyö',   varit: [0x8c4dff, 0xc45cff, 0xff72c0, 0x9a6bff, 0x5b74ff] },
+  { nimi: 'Laguuni',     varit: [0x2fe0c8, 0x58c8ff, 0xff7fb0, 0xff4560, 0xb066ff] }
+].map((p) => ({ nimi: p.nimi, varit: p.varit.map(hex) }));
+const KULTA = hex(0xffc65a);
+
+function palettiVari(paletti, u, ulos) {
+  const v = paletti.varit, n = v.length;
+  const x = (((u % 1) + 1) % 1) * n, i = Math.floor(x) % n, j = (i + 1) % n;
+  let f = x - Math.floor(x); f = f * f * (3 - 2 * f);
+  for (let k = 0; k < 3; k++) ulos[k] = v[i][k] + (v[j][k] - v[i][k]) * f;
+  return ulos;
+}
+
+/* ---------- 7. Tähdet: yksi Points-olio ---------- */
+const tahti = {
+  maara: 0,
+  suunta: new Float32Array(MAX_TAHDET * 3),
+  vari: new Uint8Array(MAX_TAHDET * 4),       // rgb + koko
+  tieto: new Float32Array(MAX_TAHDET * 2),    // siemen, syttymishetki
+  vedot: []                                   // jokaisen vedon tähtimäärä
+};
+const tahtiGeo = new THREE.BufferGeometry();
+const aSuunta = new THREE.BufferAttribute(tahti.suunta, 3).setUsage(THREE.DynamicDrawUsage);
+const aVari = new THREE.BufferAttribute(tahti.vari, 4, true).setUsage(THREE.DynamicDrawUsage);
+const aTieto = new THREE.BufferAttribute(tahti.tieto, 2).setUsage(THREE.DynamicDrawUsage);
+tahtiGeo.setAttribute('position', aSuunta);
+tahtiGeo.setAttribute('aVari', aVari);
+tahtiGeo.setAttribute('aTieto', aTieto);
+tahtiGeo.setDrawRange(0, 0);
+for (const a of [aSuunta, aVari, aTieto]) a.onUpload(() => a.clearUpdateRanges());
+
+const tahtiMat = new THREE.ShaderMaterial({
+  uniforms: {
+    uAika,
+    uPuoliKorkeus: { value: 500 },
+    uTuike: { value: RAUHALLINEN ? 0.35 : 1 },
+    uSammuAlku: { value: 1e9 },
+    uSammu: { value: 0 }
+  },
+  vertexShader: /* glsl */`
+    attribute vec4 aVari;
+    attribute vec2 aTieto;
+    uniform float uAika, uPuoliKorkeus, uTuike, uSammuAlku, uSammu;
+    varying vec3 vVari;
+    varying float vYdin;
+
+    float satu(uint x, uint s) {
+      x = (x ^ s) * 1597334677u;
+      x = (x ^ (x >> 15u)) * 2246822519u;
+      x ^= x >> 13u;
+      return float(x & 65535u) / 65535.0;
+    }
+    float varina(float t, uint s) {
+      float f = floor(t), k = t - f;
+      uint i = uint(f);
+      k = k * k * (3.0 - 2.0 * k);
+      return mix(satu(i, s), satu(i + 1u, s), k);
+    }
+
+    void main() {
+      // Vain paan kierto vaikuttaa: tahdet ovat aarettoman kaukana.
+      vec3 v = mat3(viewMatrix) * position;
+      gl_Position = projectionMatrix * vec4(v * 100.0, 1.0);
+      gl_Position.z = gl_Position.w * 0.99995;
+
+      uint s = uint(aTieto.x * 65535.0) * 7919u + 17u;
+      float r1 = satu(1u, s), r2 = satu(2u, s);
+
+      // Tuike: jokaisella tahdella oma tahti. Varikanavat lukevat samaa
+      // varinaa hieman eri kohdasta, kuten valo ilmakehan lapi.
+      float t = uAika + r1 * 300.0;
+      float nopea = t * mix(7.0, 15.0, r2);
+      float hidas = t * mix(1.5, 4.0, r1);
+      uint s2 = s + 101u;
+      float h = varina(hidas, s2);
+      vec3 n = vec3(varina(nopea, s), varina(nopea + 0.45, s), varina(nopea + 0.9, s));
+      vec3 kirkkaus = 0.28 + 1.25 * n * (0.45 + 0.9 * h);
+      float ka = dot(n, vec3(0.3333));
+      kirkkaus += pow(ka, 6.0) * 1.6;                     // satunnainen valahdys
+      kirkkaus = mix(vec3(0.9), kirkkaus, uTuike);
+
+      // Pehmea syttyminen
+      float ika = clamp((uAika - aTieto.y) / ${SYTTYMISAIKA.toFixed(2)}, 0.0, 1.0);
+      float syty = ika * ika * (3.0 - 2.0 * ika);
+
+      // Kumotun vedon haivytys
+      if (float(gl_VertexID) >= uSammuAlku) syty *= 1.0 - uSammu;
+
+      float koko = mix(0.30, 1.5, aVari.a) * (0.45 + 0.55 * syty) * (0.92 + 0.16 * ka);
+      float px = koko * 0.0174533 * projectionMatrix[1][1] * uPuoliKorkeus;
+      float piirto = max(px, 5.0);
+      gl_PointSize = piirto;
+      vVari = aVari.rgb * kirkkaus * syty * min(1.0, px / piirto + 0.15);
+      // Ytimen koko pikseleina pysyy teravana koosta riippumatta
+      float ydin = clamp(piirto * 0.11, 0.9, 5.0);
+      vYdin = (piirto * 0.5) / ydin;
+      vYdin *= vYdin;
+      if (syty <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vVari;
+    varying float vYdin;
+    void main() {
+      vec2 p = gl_PointCoord * 2.0 - 1.0;
+      float d2 = dot(p, p);
+      if (d2 > 1.0) discard;
+      float ydin = exp(-d2 * vYdin);
+      float reuna = 1.0 - d2;
+      float hehku = exp(-d2 * 4.5) * reuna * 0.42;
+      float voima = dot(vVari, vec3(0.3333));
+      vec3 vari = vVari * (hehku + ydin * 0.95) + vec3(voima * voima) * ydin * 0.55;
+      gl_FragColor = vec4(vari, 1.0);
+    }
+  `,
+  blending: THREE.CustomBlending,
+  blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+  transparent: true, depthWrite: false, depthTest: true
+});
+const tahdet = new THREE.Points(tahtiGeo, tahtiMat);
+tahdet.frustumCulled = false;
+tahdet.renderOrder = 1;
+scene.add(tahdet);
+
+const _vari = [0, 0, 0];
+function lisaaTahti(suunta, u, hetki, keskella) {
+  const i = tahti.maara;
+  if (i >= MAX_TAHDET) return false;
+  suunta.toArray(tahti.suunta, i * 3);
+  let c;
+  if (Math.random() < KULTAA) c = KULTA;
+  else c = palettiVari(PALETIT[tila.paletti], u + (Math.random() - 0.5) * 0.07, _vari);
+  const vaal = Math.random() * 0.22;     // osa tähdistä on vaaleampia
+  // Enimmäkseen pieniä, muutama iso. Isot osuvat vedon keskelle.
+  const koko = Math.pow(Math.random(), 3.2) * (keskella ? 1 : 0.55) * 0.88 + 0.12 * Math.random();
+  tahti.vari[i * 4]     = (c[0] + (1 - c[0]) * vaal) * 255;
+  tahti.vari[i * 4 + 1] = (c[1] + (1 - c[1]) * vaal) * 255;
+  tahti.vari[i * 4 + 2] = (c[2] + (1 - c[2]) * vaal) * 255;
+  tahti.vari[i * 4 + 3] = koko * 255;
+  tahti.tieto[i * 2] = Math.random();
+  tahti.tieto[i * 2 + 1] = hetki;
+  tahti.maara = i + 1;
+  return true;
+}
+function paivitaPuskurit(alku, loppu) {
+  if (loppu <= alku) return;
+  for (const a of [aSuunta, aVari, aTieto]) {
+    a.addUpdateRange(alku * a.itemSize, (loppu - alku) * a.itemSize);
+    a.needsUpdate = true;
+  }
+}
+
+/* ---------- 8. Veto ---------- */
+const tila = {
+  paletti: 0,
+  tyyppi: 'aurinko',
+  etaisyys: 3,
+  liuku: 0,             // kohta paletissa
+  veto: null,
+  sammuminen: null,
+  kasvava: null,
+  teosId: null,
+  muuttunut: false,
+  tallennaKlo: 0
+};
+const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Vector3();
+const _akseli = new THREE.Vector3();
+
+// Satunnainen poikkeama kaistan sisällä, painottuu keskelle. Tulos on radiaaneja.
+function kaistaPoikkeama() {
+  const puoli = KAISTA_ASTE * 0.5 * RAD;
+  const x = Math.random() < 0.68
+    ? (Math.random() + Math.random() + Math.random() - 1.5) / 1.5 * 0.62
+    : Math.random() * 2 - 1;
+  return x * puoli;
+}
+
+function aloitaVeto(suunta, hetki) {
+  viimeisteleSammuminen();
+  if (tahti.maara >= MAX_TAHDET) { ilmoitaTaynna(); return false; }
+  tila.veto = { alku: tahti.maara, ed: suunta.clone(), jaama: 0, paikka: 0, paikallaan: 0, klo: hetki };
+  tapli(suunta, 7, hetki);
+  return true;
+}
+// Pieni tähtirypäs samaan kohtaan
+function tapli(suunta, n, hetki) {
+  const alku = tahti.maara;
+  _t.set(Math.abs(suunta.y) > 0.9 ? 1 : 0, Math.abs(suunta.y) > 0.9 ? 0 : 1, 0).cross(suunta).normalize();
+  _s.crossVectors(suunta, _t);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.abs(kaistaPoikkeama());
+    _p.copy(suunta).addScaledVector(_t, Math.cos(a) * r).addScaledVector(_s, Math.sin(a) * r).normalize();
+    if (!lisaaTahti(_p, tila.liuku, hetki + Math.random() * 0.12, r < 0.3 * KAISTA_ASTE * RAD)) break;
+  }
+  paivitaPuskurit(alku, tahti.maara);
+}
+function jatkaVetoa(suunta, hetki, dt) {
+  const v = tila.veto;
+  if (!v) return;
+  const alku = tahti.maara;
+  const kulma = v.ed.angleTo(suunta);
+  const aste = kulma / RAD;
+
+  if (aste > 0.02) {
+    _akseli.crossVectors(v.ed, suunta);
+    if (_akseli.lengthSq() < 1e-14) _akseli.set(0, 1, 0);
+    _akseli.normalize();                      // kohtisuorassa liikettä vastaan = kaistan sivusuunta
+    const summa = aste * TIHEYS;
+    const kpl = Math.floor(v.jaama + summa);
+    for (let i = 1; i <= kpl; i++) {
+      const f = clamp((i - v.jaama) / summa, 0, 1);
+      _p.copy(v.ed).applyAxisAngle(_akseli, kulma * f);   // täytä väli isoympyrää pitkin
+      const sivu = kaistaPoikkeama();
+      _p.addScaledVector(_akseli, Math.tan(sivu)).normalize();
+      const ok = lisaaTahti(_p, tila.liuku + aste * f / VARIKIERTO_ASTE, hetki - dt * (1 - f),
+        Math.abs(sivu) < 0.3 * KAISTA_ASTE * RAD);
+      if (!ok) break;
+    }
+    v.jaama = v.jaama + summa - kpl;
+    tila.liuku = (tila.liuku + aste / VARIKIERTO_ASTE) % 1;
+    v.ed.copy(suunta);
+  }
+  // Paikallaan pidettäessä syttyy hitaasti lisää, mutta rajallisesti
+  if (aste / Math.max(dt, 0.001) < 2) {
+    v.paikallaan += dt * 9;
+    if (v.paikallaan >= 1 && v.paikka < 40) { v.paikallaan -= 1; v.paikka++; tapli(suunta, 1, hetki); }
+  } else if (aste > 0.05) v.paikka = Math.max(0, v.paikka - aste * 8);
+
+  paivitaPuskurit(alku, tahti.maara);
+  if (tahti.maara >= MAX_TAHDET) { lopetaVeto(); ilmoitaTaynna(); }
+}
+function lopetaVeto() {
+  const v = tila.veto;
+  if (!v) return;
+  tila.veto = null;
+  const n = tahti.maara - v.alku;
+  if (n > 0) { tahti.vedot.push(n); merkitseMuutos(); }
+}
+function kumoaVeto() {
+  lopetaVeto();
+  viimeisteleSammuminen();
+  const n = tahti.vedot.pop();
+  if (!n) return false;
+  tila.sammuminen = { alku: tahti.maara - n, klo: nyt() };
+  tahtiMat.uniforms.uSammuAlku.value = tahti.maara - n;
+  tahtiMat.uniforms.uSammu.value = 0;
+  merkitseMuutos();
+  return true;
+}
+function viimeisteleSammuminen() {
+  if (!tila.sammuminen) return;
+  tahti.maara = tila.sammuminen.alku;
+  tila.sammuminen = null;
+  tahtiMat.uniforms.uSammuAlku.value = 1e9;
+  tahtiMat.uniforms.uSammu.value = 0;
+}
+// Tallennettavien tähtien määrä: sammumassa olevia ei lasketa
+const pysyvatTahdet = () => (tila.sammuminen ? tila.sammuminen.alku : tahti.maara);
+
+/* ---------- 9. Taivaankappaleet ---------- */
+const palloGeo = new THREE.SphereGeometry(1, 64, 44);
+const neliGeo = new THREE.PlaneGeometry(2, 2);
+const RENGAS_SISA = 1.38, RENGAS_ULKO = 2.35;
+const rengasGeo = new THREE.RingGeometry(RENGAS_SISA, RENGAS_ULKO, 128, 1).rotateX(-Math.PI / 2);
+
+const kappaleVert = /* glsl */`
+  varying vec3 vP, vW, vN;
+  void main() {
+    vP = position;
+    vec4 w = modelMatrix * vec4(position, 1.0);
+    vW = w.xyz;
+    vN = mat3(modelMatrix) * position;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }
+`;
+const kohinaGlsl = /* glsl */`
+  precision highp sampler3D;
+  uniform sampler3D uKohina;
+  vec4 koh(vec3 p) { return texture(uKohina, p); }
+`;
+const rengasGlsl = /* glsl */`
+  uniform vec3 uRSiemen;
+  float rengasTiheys(float r) {
+    float a = koh(vec3(r * 0.9, 0.31, 0.77) + uRSiemen).a;
+    float b = koh(vec3(r * 3.7, 0.13, 0.47) + uRSiemen).a;
+    float t = smoothstep(0.28, 0.62, a * 0.6 + b * 0.4);
+    t *= smoothstep(${RENGAS_SISA.toFixed(2)}, ${(RENGAS_SISA + 0.06).toFixed(2)}, r)
+       * (1.0 - smoothstep(${(RENGAS_ULKO - 0.12).toFixed(2)}, ${RENGAS_ULKO.toFixed(2)}, r));
+    return t * (1.0 - 0.85 * smoothstep(0.045, 0.02, abs(r - 1.98)));   // aukko renkaassa
+  }
+`;
+
+/* Aurinko: liikkuva rakeinen pinta */
+function teeAurinkoMat(savyt, siemen) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uAika, uKohina, uSiemen: { value: siemen },
+      uA: { value: savyt[0] }, uB: { value: savyt[1] }, uC: { value: savyt[2] } },
+    vertexShader: kappaleVert,
+    fragmentShader: /* glsl */`
+      ${kohinaGlsl}
+      uniform float uAika;
+      uniform vec3 uSiemen, uA, uB, uC;
+      varying vec3 vP, vW, vN;
+      void main() {
+        vec3 p = normalize(vP);
+        float t = uAika;
+        vec4 n1 = koh(p * 0.34 + uSiemen + vec3(0.0, t * 0.006, t * 0.004));
+        vec3 virta = (n1.rgb - 0.5) * 0.16;
+        float n2 = koh(p * 0.95 + uSiemen.zxy + virta - vec3(t * 0.012, 0.0, t * 0.009)).a;
+        float n3 = koh(p * 2.6 + uSiemen.yzx + virta * 2.0 + vec3(t * 0.021, -t * 0.017, 0.0)).a;
+        float saie = 1.0 - abs(n2 * 2.0 - 1.0);              // kirkkaat saikeet
+        float kuuma = n1.a * 0.42 + n2 * 0.28 + n3 * 0.42;
+        kuuma += pow(saie, 5.0) * 0.20;
+        float pilkku = smoothstep(0.34, 0.22, n1.a);         // auringonpilkut
+        vec3 c = mix(uA, uB, smoothstep(0.30, 0.56, kuuma));
+        c = mix(c, uC, smoothstep(0.55, 0.88, kuuma));
+        c = mix(c, uA * 0.62, 0.8 * pilkku);
+        float reuna = 1.0 - max(dot(normalize(vN), normalize(cameraPosition - vW)), 0.0);
+        c = mix(c, uB * 1.08, smoothstep(0.55, 1.0, reuna) * 0.7);   // reuna sulautuu koronaan
+        gl_FragColor = vec4(c, 1.0);
+      }
+    `
+  });
+}
+/* Korona: katsojaan kääntyvä neliö, lisäävä sekoitus */
+const KORONA = 3.2;
+function teeKoronaMat(savy, siemen) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uAika, uKohina, uSiemen: { value: siemen }, uVari: { value: savy } },
+    vertexShader: /* glsl */`
+      varying vec2 vK;
+      void main() {
+        vK = position.xy * ${KORONA.toFixed(1)};
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      ${kohinaGlsl}
+      uniform float uAika;
+      uniform vec3 uSiemen, uVari;
+      varying vec2 vK;
+      void main() {
+        float r = length(vK);
+        if (r > ${KORONA.toFixed(1)}) discard;
+        float ulos = max(r - 1.0, 0.0);
+        float loppu = 1.0 - smoothstep(1.2, ${KORONA.toFixed(1)}, r);
+        vec2 d = vK / max(r, 0.001);
+        // Sateet: kohina riippuu lahinna kulmasta ja virtaa hitaasti ulos
+        float s1 = koh(vec3(d * 0.27, ulos * 0.10 - uAika * 0.016) + uSiemen).a;
+        float s2 = koh(vec3(d * 0.85, ulos * 0.16 - uAika * 0.035) + uSiemen.yzx).a;
+        float sade = smoothstep(0.25, 0.85, s1 * 0.62 + s2 * 0.38);
+        float keha = exp(-ulos * 9.0) * 0.85;
+        float hehku = exp(-ulos * 2.3) * (0.16 + 0.75 * sade);
+        vec3 c = uVari * hehku + mix(uVari, vec3(1.0), 0.35) * keha;
+        gl_FragColor = vec4(c * loppu, 1.0);
+      }
+    `,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+    transparent: true, depthWrite: false
+  });
+}
+/* Planeetat: LAJI 0 = kivi, 1 = kaasu, 2 = jää */
+function teePlaneettaMat(laji, d) {
+  return new THREE.ShaderMaterial({
+    defines: { LAJI: laji, RENGAS: d.rengas ? 1 : 0 },
+    uniforms: {
+      uKohina, uSiemen: { value: d.siemenV }, uRSiemen: { value: d.siemenV },
+      uC1: { value: d.c[0] }, uC2: { value: d.c[1] }, uC3: { value: d.c[2] }, uIlma: { value: d.ilma },
+      uKraatterit: { value: d.kraatterit },
+      uAurinko: d.uAurinko, uValo: d.uValo, uVoima: d.uVoima,
+      uKeski: d.uKeski, uSade: d.uSade, uYlos: d.uYlos
+    },
+    vertexShader: kappaleVert,
+    fragmentShader: /* glsl */`
+      ${kohinaGlsl}
+      ${rengasGlsl}
+      uniform mat4 modelMatrix;
+      uniform vec3 uSiemen, uC1, uC2, uC3, uIlma, uAurinko, uValo, uKeski, uYlos;
+      uniform float uVoima, uSade;
+      uniform vec4 uKraatterit[10];
+      varying vec3 vP, vW, vN;
+      void main() {
+        vec3 p = normalize(vP);
+        vec3 N0 = normalize(vN);
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 vari = uC1;
+        vec3 g = vec3(0.0);        // pinnan kaltevuus kappaleen omassa koordinaatistossa
+        float kiilto = 0.0;
+
+        #if LAJI == 0
+          vec4 a = koh(p * 0.31 + uSiemen);
+          vec4 b = koh(p * 0.93 + uSiemen.yzx);
+          vec4 c = koh(p * 2.7 + uSiemen.zxy);
+          float h = a.a * 0.55 + b.a * 0.30 + c.a * 0.15;
+          vari = mix(uC1, uC2, smoothstep(0.38, 0.62, h));
+          vari = mix(vari, uC3, smoothstep(0.55, 0.80, b.a) * 0.55);
+          vari *= 0.62 + 0.76 * c.a;
+          g = (a.rgb - 0.5) * 0.5 + (b.rgb - 0.5) * 0.8 + (c.rgb - 0.5) * 0.9;
+          for (int i = 0; i < 10; i++) {
+            vec3 e = p - uKraatterit[i].xyz;
+            float m = length(e), q = m / uKraatterit[i].w + (b.a - 0.5) * 0.22;
+            if (q < 1.6) {
+              float sisa = smoothstep(0.45, 0.85, q) * (1.0 - smoothstep(0.92, 1.02, q));
+              float ulkona = smoothstep(1.0, 1.06, q) * (1.0 - smoothstep(1.08, 1.6, q));
+              g += e / max(m, 0.0001) * (sisa * 1.5 - ulkona * 0.8);
+              vari *= 1.0 - 0.30 * (1.0 - smoothstep(0.7, 1.0, q));
+              vari *= 1.0 + 0.35 * smoothstep(0.88, 1.0, q) * (1.0 - smoothstep(1.02, 1.5, q));
+            }
+          }
+        #elif LAJI == 1
+          vec4 a = koh(vec3(p.x * 0.22, p.y * 0.5, p.z * 0.22) + uSiemen);
+          vec4 b = koh(vec3(p.x * 0.6, p.y * 1.9, p.z * 0.6) + uSiemen.yzx + (a.rgb - 0.5) * 0.12);
+          float lev = p.y + (a.a - 0.5) * 0.10 + (b.a - 0.5) * 0.07;
+          // Yksi suuri pyorremyrsky
+          vec3 e = (p - uKraatterit[0].xyz) * vec3(1.0, 2.0, 1.0);
+          float m = length(e) / 0.36;
+          float myrsky = exp(-m * m * 2.2);
+          lev += myrsky * 0.12;
+          float v1 = koh(vec3(0.21, lev * 0.62, 0.55) + uSiemen).a;
+          float v2 = koh(vec3(0.71, lev * 2.1, 0.15) + uSiemen.zxy).a;
+          vari = mix(uC1, uC2, smoothstep(0.32, 0.66, v1 * 0.65 + v2 * 0.35));
+          vari = mix(vari, uC3, smoothstep(0.52, 0.80, v2) * 0.65);
+          vari *= 0.84 + 0.32 * b.a;
+          vari = mix(vari, uC3 * (0.72 + 0.5 * smoothstep(0.1, 0.9, m)), smoothstep(0.25, 0.8, myrsky) * 0.8);
+          vari *= 1.0 - 0.30 * smoothstep(0.65, 1.0, abs(p.y));
+        #else
+          vec4 a = koh(p * 0.36 + uSiemen);
+          vec4 b = koh(p * 0.8 + uSiemen.yzx + (a.rgb - 0.5) * 0.18);
+          vec4 c = koh(p * 2.9 + uSiemen.zxy);
+          float halk1 = 1.0 - smoothstep(0.0, 0.055, abs(b.a - 0.5));
+          float halk2 = 1.0 - smoothstep(0.0, 0.05, abs(c.a - 0.5));
+          vari = mix(uC1, uC2, smoothstep(0.32, 0.70, a.a));
+          vari = mix(vari, uC3, halk1 * 0.75 + halk2 * 0.22 * (1.0 - halk1));
+          vari = mix(vari, vec3(0.95, 0.98, 1.0), smoothstep(0.62, 0.92, abs(p.y) + (b.a - 0.5) * 0.35));
+          g = (a.rgb - 0.5) * 0.3 + (b.rgb - 0.5) * 0.35 + (c.rgb - 0.5) * 0.35;
+          kiilto = 0.55 * (1.0 - halk1);
+        #endif
+
+        g -= dot(g, p) * p;
+        vec3 N = normalize(mat3(modelMatrix) * (p - g * 0.75));
+
+        vec3 L = normalize(uAurinko - vW);
+        float geo = dot(N0, L);
+        float valo = max((dot(N, L) + 0.05) / 1.05, 0.0) * smoothstep(-0.12, 0.14, geo);
+
+        #if RENGAS == 1
+          float kn = dot(L, uYlos);
+          float k = dot(uKeski - vW, uYlos) / (abs(kn) < 0.001 ? 0.001 : kn);
+          if (k > 0.0) valo *= 1.0 - 0.72 * rengasTiheys(length(vW + L * k - uKeski) / uSade);
+        #endif
+
+        // Ilman aurinkoa kappaleen erottaa himmeasti tahtien valossa
+        float hamara = 0.032 + (1.0 - uVoima) * (0.05 + 0.15 * max(dot(N, normalize(V + vec3(0.5, 0.9, 0.1))), 0.0));
+        vec3 tulos = vari * (uValo * valo * uVoima * 1.18 + vec3(0.75, 0.85, 1.1) * hamara);
+        tulos += uValo * kiilto * uVoima * smoothstep(0.0, 0.2, geo) * pow(max(dot(N, normalize(L + V)), 0.0), 48.0);
+        float reuna = pow(1.0 - max(dot(N0, V), 0.0), 3.0);
+        tulos += uIlma * reuna * (smoothstep(-0.25, 0.6, geo) * uVoima * uValo + 0.05);
+        gl_FragColor = vec4(tulos, 1.0);
+      }
+    `
+  });
+}
+function teeRengasMat(d) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uKohina, uRSiemen: { value: d.siemenV }, uC2: { value: d.c[1] }, uC3: { value: d.c[2] },
+      uAurinko: d.uAurinko, uValo: d.uValo, uVoima: d.uVoima, uKeski: d.uKeski, uSade: d.uSade, uYlos: d.uYlos },
+    vertexShader: kappaleVert,
+    fragmentShader: /* glsl */`
+      ${kohinaGlsl}
+      ${rengasGlsl}
+      uniform vec3 uC2, uC3, uAurinko, uValo, uKeski, uYlos;
+      uniform float uVoima, uSade;
+      varying vec3 vP, vW, vN;
+      void main() {
+        float r = length(vP.xz);
+        float t = rengasTiheys(r);
+        vec3 L = normalize(uAurinko - vW);
+        vec3 o = vW - uKeski;
+        float b = dot(o, L);
+        float ohi = sqrt(max(dot(o, o) - b * b, 0.0)) / uSade;
+        float varjo = b < 0.0 ? smoothstep(0.95, 1.03, ohi) : 1.0;     // planeetan varjo renkaalla
+        float valo = (0.35 + 0.65 * abs(dot(L, uYlos))) * varjo;
+        vec3 c = mix(uC2, uC3, koh(vec3(r * 1.7, 0.6, 0.2) + uRSiemen).a);
+        c = mix(c, vec3(dot(c, vec3(0.3333))), 0.35) * 1.15;
+        c *= uValo * valo * uVoima + vec3(0.8, 0.9, 1.1) * (0.02 + 0.13 * (1.0 - uVoima));
+        gl_FragColor = vec4(c, t * 0.92);
+      }
+    `,
+    side: THREE.DoubleSide, transparent: true, depthWrite: false
+  });
+}
+
+const AURINKOSAVYT = [
+  { pinta: [0xb52a05, 0xff8a1e, 0xffedb0], korona: 0xff7a24, valo: 0xffeed6 },   // keltainen
+  { pinta: [0x7c0a08, 0xf0401c, 0xffb070], korona: 0xf03a20, valo: 0xffc9a4 },   // punainen
+  { pinta: [0x2a62d8, 0x8cc4ff, 0xffffff], korona: 0x4a8cff, valo: 0xd6e6ff },   // sininen
+  { pinta: [0xc25a10, 0xffc24a, 0xfffbe6], korona: 0xffa93c, valo: 0xfff6e4 }    // kultainen
+];
+const KIVISAVYT = [
+  { c: [0x4b4540, 0x8d8378, 0xc4b8a6], ilma: 0x1c1a18 },
+  { c: [0x6e2c18, 0xb8603a, 0xe0a070], ilma: 0x6a3a28 },
+  { c: [0x2b3a3e, 0x6d7466, 0xb09b72], ilma: 0x2f5560 },
+  { c: [0x3a2f45, 0x7d6a80, 0xc09aa0], ilma: 0x33264a }
+];
+const KAASUSAVYT = [
+  { c: [0x9c5a34, 0xe0b98c, 0xf6e6cc], ilma: 0x8a5a34 },
+  { c: [0x1f3f9a, 0x4f86d8, 0xb4dcf6], ilma: 0x3a70e0 },
+  { c: [0x6a3a86, 0xc07ab8, 0xf4c6d6], ilma: 0x8a4ab0 },
+  { c: [0x1c6a6a, 0x5cb8a8, 0xd8ecc4], ilma: 0x2f9a96 },
+  { c: [0xa8843e, 0xe6cd8e, 0xfaf0cf], ilma: 0x8a743e }
+];
+const JAASAVYT = [
+  { c: [0x7fb0cc, 0xdaeef6, 0x2f6d9c], ilma: 0x5a9ad0 },
+  { c: [0x9ab0c8, 0xf0f2f8, 0x9a5a4a], ilma: 0x6a86b0 },
+  { c: [0x5fa8b0, 0xc8f0ea, 0x1f5a78], ilma: 0x3fb0b8 }
+];
+const LAJINIMET = { kivi: 'Kiviplaneetta', kaasu: 'Kaasuplaneetta', jaa: 'Jääplaneetta', rengas: 'Rengasplaneetta' };
+const poimi = (r, lista) => lista[Math.floor(r() * lista.length)];
+
+const kappaleet = [];        // luontijärjestyksessä
+const poistuvat = [];
+const lkm = (tyyppi) => kappaleet.reduce((n, k) => n + (k.tyyppi === tyyppi ? 1 : 0), 0);
+
+function luoKappale(tyyppi, siemen) {
+  const r = arpoja(siemen);
+  const siemenV = new THREE.Vector3(r(), r(), r());
+  const ryhma = new THREE.Group();
+  const k = { tyyppi, siemen, ryhma, sade: 0.01, nayttoSade: 0.01, laji: tyyppi };
+  if (tyyppi === 'aurinko') {
+    const s = poimi(r, AURINKOSAVYT);
+    k.valo = hexV(s.valo);
+    k.pallo = new THREE.Mesh(palloGeo, teeAurinkoMat(s.pinta.map(hexV), siemenV));
+    k.korona = new THREE.Mesh(neliGeo, teeKoronaMat(hexV(s.korona), siemenV));
+    k.korona.renderOrder = 3;
+    k.pyorinta = 0.03 + r() * 0.03;
+    ryhma.add(k.pallo, k.korona);
+  } else {
+    const laji = poimi(r, ['kivi', 'kaasu', 'jaa', 'rengas']);
+    k.laji = laji;
+    const s = poimi(r, laji === 'kivi' ? KIVISAVYT : laji === 'jaa' ? JAASAVYT : KAASUSAVYT);
+    const kraatterit = [];
+    for (let i = 0; i < 10; i++) {
+      const z = r() * 2 - 1, a = r() * Math.PI * 2, q = Math.sqrt(1 - z * z);
+      kraatterit.push(new THREE.Vector4(q * Math.cos(a), z, q * Math.sin(a), 0.07 + Math.pow(r(), 2.2) * 0.30));
+    }
+    if (laji === 'kaasu' || laji === 'rengas') {        // myrsky keskileveysasteille
+      const a = r() * Math.PI * 2, y = (r() < 0.5 ? -1 : 1) * (0.2 + r() * 0.25), q = Math.sqrt(1 - y * y);
+      kraatterit[0].set(q * Math.cos(a), y, q * Math.sin(a), 0.2);
+    }
+    const d = {
+      siemenV, c: s.c.map(hexV), ilma: hexV(s.ilma), kraatterit, rengas: laji === 'rengas',
+      uAurinko: { value: new THREE.Vector3(0, 100, 0) }, uValo: { value: new THREE.Vector3(1, 1, 1) }, uVoima: { value: 0 },
+      uKeski: { value: new THREE.Vector3() }, uSade: { value: 1 }, uYlos: { value: new THREE.Vector3(0, 1, 0) }
+    };
+    k.d = d;
+    k.pallo = new THREE.Mesh(palloGeo, teePlaneettaMat(laji === 'kivi' ? 0 : laji === 'jaa' ? 2 : 1, d));
+    ryhma.add(k.pallo);
+    if (d.rengas) {
+      k.rengas = new THREE.Mesh(rengasGeo, teeRengasMat(d));
+      k.rengas.renderOrder = 2;
+      ryhma.add(k.rengas);
+    }
+    // Akselin kallistus, renkaalla selvästi vino jotta se näkyy
+    const kallistus = d.rengas ? 0.3 + r() * 0.35 : r() * 0.5;
+    ryhma.quaternion.setFromAxisAngle(new THREE.Vector3(Math.cos(r() * 0.9 - 0.45), 0, Math.sin(r() * 0.9 - 0.45)).normalize(), kallistus);
+    d.uYlos.value.set(0, 1, 0).applyQuaternion(ryhma.quaternion);
+    k.pyorinta = (0.06 + r() * 0.10) * (r() < 0.15 ? -1 : 1);
+  }
+  k.pallo.rotation.y = r() * Math.PI * 2;
+  scene.add(ryhma);
+  return k;
+}
+function tuhoaKappale(k) {
+  scene.remove(k.ryhma);
+  k.ryhma.traverse((o) => { if (o.material) o.material.dispose(); });
+}
+function aloitaKasvatus() {
+  const raja = tila.tyyppi === 'aurinko' ? MAX_AURINGOT : MAX_PLANEETAT;
+  if (lkm(tila.tyyppi) >= raja) {
+    ilmoita('vasen', tila.tyyppi === 'aurinko' ? `Enintään ${raja} aurinkoa` : `Enintään ${raja} planeettaa`, 'Y poistaa viimeisimmän');
+    return false;
+  }
+  const k = luoKappale(tila.tyyppi, (Math.random() * 4294967296) >>> 0);
+  k.sade = k.nayttoSade = 0.02 * tila.etaisyys;
+  kappaleet.push(k);
+  tila.kasvava = k;
+  if (k.d) paivitaValo(k, 1);
+  return true;
+}
+const _suuntaV = new THREE.Vector3();
+function paivitaKasvatus(origo, suunta, dt) {
+  const k = tila.kasvava;
+  if (!k) return;
+  // Kasvu on suhteessa etäisyyteen, joten se näyttää aina yhtä nopealta
+  k.sade = Math.min(k.sade + 0.085 * tila.etaisyys * dt, 0.7 * tila.etaisyys);
+  // Älä anna kappaleen kasvaa katsojan päälle
+  const leveys = k.rengas ? k.sade * 1.9 : k.sade * 1.35;
+  const etaisyys = Math.max(tila.etaisyys, leveys + 0.25);
+  k.ryhma.position.copy(origo).addScaledVector(suunta, etaisyys);
+}
+function lopetaKasvatus() {
+  if (!tila.kasvava) return;
+  tila.kasvava = null;
+  merkitseMuutos();
+}
+function poistaKappale() {
+  tila.kasvava = null;
+  const k = kappaleet.pop();
+  if (!k) return false;
+  poistuvat.push(k);
+  merkitseMuutos();
+  return true;
+}
+
+// Lähin aurinko valaisee. Valon vaihto liukuu pehmeästi.
+function paivitaValo(k, osuus) {
+  const d = k.d;
+  let paras = null, matka = Infinity;
+  for (const a of kappaleet) {
+    if (a.tyyppi !== 'aurinko') continue;
+    const m = a.ryhma.position.distanceTo(k.ryhma.position) - a.sade;
+    if (m < matka) { matka = m; paras = a; }
+  }
+  if (paras) {
+    const f = d.uVoima.value < 0.02 ? 1 : osuus;
+    d.uAurinko.value.lerp(paras.ryhma.position, f);
+    d.uValo.value.lerp(paras.valo, f);
+  }
+  d.uVoima.value += ((paras ? 1 : 0) - d.uVoima.value) * osuus;
+}
+const _z = new THREE.Vector3(), _paa = new THREE.Vector3(), _dq = new THREE.Quaternion();
+function paivitaKappale(k, dt) {
+  k.nayttoSade += (k.sade - k.nayttoSade) * (1 - Math.exp(-dt * 14));
+  k.ryhma.scale.setScalar(Math.max(k.nayttoSade, 0.0001));
+  k.pallo.rotation.y += k.pyorinta * dt;
+  if (k.korona) {
+    // Käännä korona katsojaan lyhintä reittiä: ei pyörähdä pään kallistuessa eikä suoraan ylhäällä
+    _p.copy(_paa).sub(k.ryhma.position);
+    const D = _p.length();
+    _p.divideScalar(Math.max(D, 0.0001));
+    _z.set(0, 0, 1).applyQuaternion(k.korona.quaternion);
+    k.korona.quaternion.premultiply(_dq.setFromUnitVectors(_z, _p)).normalize();
+    // Läheltä katsottu pallo näyttää sädettään isommalta: korjaa koronan koko samaksi
+    const s = Math.min(k.nayttoSade / Math.max(D, 0.001), 0.95);
+    k.korona.scale.setScalar(KORONA / Math.sqrt(1 - s * s));
+  }
+  if (k.d) {
+    k.d.uKeski.value.copy(k.ryhma.position);
+    k.d.uSade.value = Math.max(k.nayttoSade, 0.0001);
+    paivitaValo(k, 1 - Math.exp(-dt * 5));
+  }
+}
+
+/* ---------- 10. Kynä, vasemman käden siemen ja tähtäimet ---------- */
+const metalliMat = new THREE.ShaderMaterial({
+  vertexShader: /* glsl */`
+    varying vec3 vNv;
+    void main() { vNv = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec3 vNv;
+    void main() {
+      vec3 n = normalize(vNv);
+      float k = 0.10 + 0.55 * smoothstep(-0.1, 0.9, n.y) + 0.75 * exp(-pow((n.x + 0.35) * 5.0, 2.0)) + 0.18 * exp(-pow((n.x - 0.7) * 6.0, 2.0));
+      gl_FragColor = vec4(vec3(0.66, 0.70, 0.78) * k, 1.0);
+    }
+  `
+});
+function nuppiMat(vari) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uVari: { value: vari }, uVoima: { value: 0.6 } },
+    vertexShader: /* glsl */`
+      varying vec3 vNv, vMv;
+      void main() {
+        vNv = normalMatrix * normal;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vMv = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uVari; uniform float uVoima;
+      varying vec3 vNv, vMv;
+      void main() {
+        float f = max(dot(normalize(vNv), normalize(vMv)), 0.0);
+        gl_FragColor = vec4(mix(uVari, vec3(1.0), pow(f, 2.5) * (0.35 + 0.55 * uVoima)), 1.0);
+      }
+    `
+  });
+}
+// Hehku ja rengas samalla varjostimella. uKaukana = 1: piirretään taivaanpallolle suunnan mukaan.
+function hehkuMesh(vari, koko, rengas, kaukana) {
+  const m = new THREE.Mesh(neliGeo, new THREE.ShaderMaterial({
+    uniforms: { uVari: { value: vari }, uKoko: { value: koko }, uVoima: { value: 0.5 }, uSuunta: { value: new THREE.Vector3(0, 0, -1) } },
+    defines: { KAUKANA: kaukana ? 1 : 0, RENGASKUVA: rengas ? 1 : 0 },
+    vertexShader: /* glsl */`
+      uniform float uKoko; uniform vec3 uSuunta;
+      varying vec2 vK;
+      void main() {
+        vK = position.xy;
+        #if KAUKANA == 1
+          vec3 c = mat3(viewMatrix) * uSuunta * 100.0;
+          vec3 x = normalize(cross(vec3(0.0, 1.0, 0.001), c)), y = normalize(cross(c, x));
+          gl_Position = projectionMatrix * vec4(c + (x * position.x + y * position.y) * uKoko * 100.0, 1.0);
+          gl_Position.z = gl_Position.w * 0.9999;
+        #else
+          vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          c.xy += position.xy * uKoko;
+          gl_Position = projectionMatrix * c;
+        #endif
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform vec3 uVari; uniform float uVoima;
+      varying vec2 vK;
+      void main() {
+        float r = length(vK);
+        #if RENGASKUVA == 1
+          float w = max(fwidth(r) * 1.3, 0.05);
+          float a = (1.0 - smoothstep(0.0, w, abs(r - 0.82))) * 0.8 + exp(-r * r * 90.0);
+        #else
+          float a = exp(-r * r * 6.0) * max(1.0 - r, 0.0);
+        #endif
+        gl_FragColor = vec4(uVari * a * uVoima, 1.0);
+      }
+    `,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide
+  }));
+  m.frustumCulled = false;
+  m.renderOrder = 5;
+  return m;
+}
+
+const kynaVari = new THREE.Vector3(1, 0.4, 0.6);
+const VARRI = 0.20;
+const kyna = new THREE.Group();
+{
+  const varsi = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0021, VARRI, 14), metalliMat);
+  varsi.rotation.x = -Math.PI / 2;
+  varsi.position.z = -VARRI / 2 + 0.03;
+  const kanta = new THREE.Mesh(new THREE.SphereGeometry(0.0034, 14, 10), metalliMat);
+  kanta.position.z = 0.03;
+  kyna.add(varsi, kanta);
+}
+const nuppi = new THREE.Mesh(new THREE.SphereGeometry(0.0125, 28, 20), nuppiMat(kynaVari));
+nuppi.position.z = -VARRI + 0.03 - 0.009;
+const nuppiHehku = hehkuMesh(kynaVari, 0.055, false, false);
+nuppi.add(nuppiHehku);
+kyna.add(nuppi);
+kyna.visible = false;
+scene.add(kyna);
+
+const tahtain = hehkuMesh(kynaVari, Math.tan(KAISTA_ASTE * 0.5 * RAD) / 0.82, true, true);
+tahtain.visible = false;
+scene.add(tahtain);
+
+const siemenVari = new THREE.Vector3(1, 0.6, 0.2);
+const vasen = new THREE.Group();
+const siemenPallo = new THREE.Mesh(new THREE.SphereGeometry(0.014, 28, 20), nuppiMat(siemenVari));
+siemenPallo.position.z = -0.07;
+const siemenHehku = hehkuMesh(siemenVari, 0.06, false, false);
+siemenPallo.add(siemenHehku);
+const siemenVarsi = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0021, 0.09, 14), metalliMat);
+siemenVarsi.rotation.x = -Math.PI / 2;
+siemenVarsi.position.z = -0.02;
+vasen.add(siemenPallo, siemenVarsi);
+vasen.visible = false;
+scene.add(vasen);
+
+const kohde = hehkuMesh(siemenVari, 0.05, true, false);   // näyttää, minne kappale syntyy
+kohde.visible = false;
+scene.add(kohde);
+
+/* ---------- 11. Tekstilaput VR-tilaan ---------- */
+function teeLappu() {
+  const c = document.createElement('canvas');
+  c.width = 1024; c.height = 320;
+  const g = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.256, 0.08), new THREE.ShaderMaterial({
+    uniforms: { uKuva: { value: tex }, uNakyvyys: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D uKuva; uniform float uNakyvyys; varying vec2 vUv; void main() { float a = texture2D(uKuva, vUv).a * uNakyvyys; vec3 c = texture2D(uKuva, vUv).rgb; gl_FragColor = vec4(c, a); }',
+    transparent: true, depthWrite: false, depthTest: false
+  }));
+  mesh.renderOrder = 10;
+  mesh.visible = false;
+  scene.add(mesh);
+  const l = { mesh, loppuu: 0, avain: '' };
+  l.nayta = (rivi1, rivi2, kesto) => {
+    l.loppuu = nyt() + kesto;
+    const avain = rivi1 + '|' + rivi2;
+    if (avain === l.avain) return;
+    l.avain = avain;
+    g.clearRect(0, 0, 1024, 320);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const fontti = '"Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif';
+    const piirra = (teksti, paino, koko, y, vari) => {
+      g.font = `${paino} ${koko}px ${fontti}`;
+      const lev = g.measureText(teksti).width;
+      if (lev > 984) g.font = `${paino} ${Math.floor(koko * 984 / lev)}px ${fontti}`;
+      g.fillStyle = vari;
+      g.fillText(teksti, 512, y);
+    };
+    piirra(rivi1, 600, 84, rivi2 ? 105 : 160, '#f4f1ff');
+    if (rivi2) piirra(rivi2, 400, 62, 220, '#b9b4d6');
+    tex.needsUpdate = true;
+  };
+  l.paivita = (kasi, hetki, dt) => {
+    const u = mesh.material.uniforms.uNakyvyys;
+    const tavoite = hetki < l.loppuu && kasi.visible ? 1 : 0;
+    u.value += (tavoite - u.value) * (1 - Math.exp(-dt * 8));
+    mesh.visible = u.value > 0.02;
+    if (!mesh.visible) return;
+    mesh.position.copy(kasi.position);
+    mesh.position.y += 0.125;
+    mesh.lookAt(_paa);
+  };
+  return l;
+}
+const laput = { oikea: teeLappu(), vasen: teeLappu() };
+
+let vihjeAjastin = 0;
+function ilmoita(puoli, rivi1, rivi2 = '', kesto = 2.2) {
+  if (!hiiri.paalla) laput[puoli].nayta(rivi1, rivi2, kesto);
+  else {
+    const v = $('vihje');
+    v.textContent = rivi2 ? `${rivi1}. ${rivi2}` : rivi1;
+    v.style.opacity = 1;
+    clearTimeout(vihjeAjastin);
+    vihjeAjastin = setTimeout(() => { v.style.opacity = 0; }, kesto * 1000);
+  }
+}
+function ilmoitaTaynna() { ilmoita('oikea', 'Taivas on täynnä tähtiä', 'A kumoaa vetoja', 3); varina(ohjain.oikea, 0.6, 120); }
+
+/* ---------- 12. Toiminnot, yhteiset ohjaimille, näppäimille ja napeille ---------- */
+function vaihdaPaletti() {
+  tila.paletti = (tila.paletti + 1) % PALETIT.length;
+  ilmoita('oikea', PALETIT[tila.paletti].nimi, 'Väripaletti');
+}
+function vaihdaTyyppi() {
+  if (tila.kasvava) return;
+  tila.tyyppi = tila.tyyppi === 'aurinko' ? 'planeetta' : 'aurinko';
+  paivitaTyyppi();
+  ilmoita('vasen', tila.tyyppi === 'aurinko' ? 'Aurinko' : 'Planeetta', 'Kasvata liipaisimella');
+}
+function paivitaTyyppi() {
+  $('tyyppiTeksti').textContent = tila.tyyppi === 'aurinko' ? 'Aurinko' : 'Planeetta';
+  if (tila.tyyppi === 'aurinko') siemenVari.set(1, 0.58, 0.18); else siemenVari.set(0.36, 0.72, 0.95);
+}
+function teeKumoa() {
+  const ok = kumoaVeto();
+  ilmoita('oikea', ok ? 'Veto kumottu' : 'Ei kumottavaa', '', 1.2);
+  return ok;
+}
+function teePoista() {
+  const ok = poistaKappale();
+  ilmoita('vasen', ok ? 'Kappale poistettu' : 'Ei poistettavaa', '', 1.2);
+  return ok;
+}
+const metrit = (m) => (m < 10 ? m.toFixed(1).replace('.', ',') : Math.round(m)) + ' m';
+function saadaEtaisyys(kerroin) {
+  tila.etaisyys = clamp(tila.etaisyys * kerroin, ETAISYYS_MIN, ETAISYYS_MAX);
+  kohdeNakyyKlo = nyt() + 2.5;
+  ilmoita('vasen', metrit(tila.etaisyys), 'Etäisyys', 1.5);
+}
+let kohdeNakyyKlo = 0;
+
+/* ---------- 13. Quest-ohjaimet ---------- */
+const teeOhjain = (ryhma) => ({
+  ryhma, lahde: null, nakyy: false, painettu: false, napit: [false, false],
+  origo: new THREE.Vector3(), raaka: new THREE.Vector3(0, 0, -1), suunta: new THREE.Vector3(0, 0, -1),
+  uusi: true, varinaKlo: 0
+});
+const ohjain = { oikea: teeOhjain(kyna), vasen: teeOhjain(vasen) };
+const _m = new THREE.Matrix4(), _skaala = new THREE.Vector3();
+
+function varina(o, voima, ms) {
+  const gp = o.lahde && o.lahde.gamepad;
+  if (!gp) return;
+  try {
+    const h = gp.hapticActuators && gp.hapticActuators[0];
+    if (h && h.pulse) { const p = h.pulse(voima, ms); if (p && p.catch) p.catch(() => {}); }
+    else if (gp.vibrationActuator && gp.vibrationActuator.playEffect) {
+      gp.vibrationActuator.playEffect('dual-rumble', { duration: ms, weakMagnitude: voima, strongMagnitude: 0 }).catch(() => {});
+    }
+  } catch (e) { /* värinä ei ole välttämätön */ }
+}
+// Poistaa käden vapinan hitaassa liikkeessä, seuraa viiveettä nopeassa.
+function suodata(o, dt) {
+  if (o.uusi) { o.suunta.copy(o.raaka); o.uusi = false; return; }
+  const nopeus = o.suunta.angleTo(o.raaka) / RAD / Math.max(dt, 0.001);
+  const taajuus = 3.5 + nopeus * 0.09;
+  o.suunta.lerp(o.raaka, 1 - Math.exp(-6.2832 * taajuus * dt)).normalize();
+}
+function lueOhjaimet(kehys, dt) {
+  const istunto = renderer.xr.getSession();
+  const avaruus = renderer.xr.getReferenceSpace();
+  for (const o of [ohjain.oikea, ohjain.vasen]) { o.nakyy = false; o.lahde = null; }
+  if (istunto && avaruus && istunto.visibilityState === 'visible') {
+    for (const l of istunto.inputSources) {
+      const o = l.handedness === 'right' ? ohjain.oikea : l.handedness === 'left' ? ohjain.vasen : null;
+      if (!o || l.targetRayMode !== 'tracked-pointer') continue;
+      const asento = kehys.getPose(l.targetRaySpace, avaruus);
+      if (!asento) continue;
+      o.lahde = l;
+      o.nakyy = true;
+      _m.fromArray(asento.transform.matrix);
+      _m.decompose(o.ryhma.position, o.ryhma.quaternion, _skaala);
+      o.origo.copy(o.ryhma.position);
+      o.raaka.set(0, 0, -1).applyQuaternion(o.ryhma.quaternion).normalize();
+      suodata(o, dt);
+    }
+  }
+  for (const o of [ohjain.oikea, ohjain.vasen]) {
+    o.ryhma.visible = o.nakyy;
+    if (!o.nakyy) o.uusi = true;
+  }
+}
+// Palauttaa [A/X painettu nyt, B/Y painettu nyt] ja päivittää liipaisimen tilan
+const _reunat = [false, false];
+function lueNapit(o) {
+  _reunat[0] = _reunat[1] = false;
+  const gp = o.lahde && o.lahde.gamepad;
+  if (!gp) { o.painettu = false; o.napit[0] = o.napit[1] = false; return _reunat; }
+  const arvo = gp.buttons[0] ? gp.buttons[0].value : 0;
+  o.painettu = o.painettu ? arvo > 0.25 : arvo > 0.45;
+  for (let i = 0; i < 2; i++) {
+    const alhaalla = !!(gp.buttons[4 + i] && gp.buttons[4 + i].pressed);
+    _reunat[i] = alhaalla && !o.napit[i];
+    o.napit[i] = alhaalla;
+  }
+  return _reunat;
+}
+let oikeaLukko = false, vasenLukko = false;   // liipaisin on vapautettava ennen uutta yritystä
+
+function paivitaVR(kehys, hetki, dt) {
+  lueOhjaimet(kehys, dt);
+
+  /* Oikea: tähtikynä */
+  const o = ohjain.oikea;
+  let r = lueNapit(o);
+  if (r[0]) { if (teeKumoa()) varina(o, 0.35, 40); oikeaLukko = o.painettu; }
+  if (r[1]) { vaihdaPaletti(); varina(o, 0.25, 25); }
+  if (!o.painettu) oikeaLukko = false;
+  if (o.painettu && o.nakyy && !oikeaLukko) {
+    if (!tila.veto) { if (!aloitaVeto(o.suunta, hetki)) oikeaLukko = true; }
+    else { jatkaVetoa(o.suunta, hetki, dt); if (!tila.veto) oikeaLukko = true; }
+    if (tila.veto && hetki > o.varinaKlo) { varina(o, 0.10 + Math.random() * 0.07, 28); o.varinaKlo = hetki + 0.045; }
+  } else lopetaVeto();
+
+  /* Vasen: taivaankappaleet */
+  const v = ohjain.vasen;
+  r = lueNapit(v);
+  if (r[0]) { vaihdaTyyppi(); varina(v, 0.25, 25); }
+  if (r[1]) { if (teePoista()) varina(v, 0.35, 40); vasenLukko = v.painettu; }
+  if (!v.painettu) vasenLukko = false;
+  const gp = v.lahde && v.lahde.gamepad;
+  if (gp) {
+    const y = gp.axes.length > 3 ? gp.axes[3] : (gp.axes[1] || 0);
+    if (Math.abs(y) > 0.15) saadaEtaisyys(Math.exp(-Math.sign(y) * (Math.abs(y) - 0.15) * 2.2 * dt));
+  }
+  if (v.painettu && v.nakyy && !vasenLukko) {
+    if (!tila.kasvava && !aloitaKasvatus()) { vasenLukko = true; varina(v, 0.6, 120); }
+    paivitaKasvatus(v.origo, v.suunta, dt);
+    if (tila.kasvava && hetki > v.varinaKlo) { varina(v, 0.08, 30); v.varinaKlo = hetki + 0.09; }
+  } else if (tila.kasvava) {
+    ilmoitaKappale(tila.kasvava);
+    lopetaKasvatus();
+    varina(v, 0.4, 45);
+  }
+  paivitaTahtaimet(o, v, hetki);
+}
+function ilmoitaKappale(k) {
+  if (k.tyyppi === 'planeetta') ilmoita('vasen', LAJINIMET[k.laji], `${lkm('planeetta')} / ${MAX_PLANEETAT}`);
+  else ilmoita('vasen', 'Aurinko', `${lkm('aurinko')} / ${MAX_AURINGOT}`);
+}
+function paivitaTahtaimet(o, v, hetki) {
+  tahtain.visible = o.nakyy;
+  tahtain.material.uniforms.uSuunta.value.copy(o.suunta);
+  tahtain.material.uniforms.uVoima.value = tila.veto ? 0.22 : 0.42;
+  const na = !tila.kasvava && v.nakyy && hetki < kohdeNakyyKlo;
+  kohde.visible = na;
+  if (na) {
+    kohde.position.copy(v.origo).addScaledVector(v.suunta, tila.etaisyys);
+    kohde.material.uniforms.uKoko.value = 0.035 * tila.etaisyys;
+    kohde.material.uniforms.uVoima.value = 0.6 * clamp((kohdeNakyyKlo - hetki) * 2, 0, 1);
+  }
+}
+
+/* ---------- 14. Hiiri- ja kosketustila ---------- */
+const hiiri = {
+  paalla: false, kaanto: 0, nyokkays: 0, x: 0, y: 0,
+  piirtaa: false, katsoo: false, kasvattaa: false, nappaimet: new Set(), sormet: new Map(),
+  suuntaRaaka: new THREE.Vector3(0, 0, -1), suodin: null, piirtoAlku: 0
+};
+hiiri.suodin = { uusi: true, raaka: hiiri.suuntaRaaka, suunta: new THREE.Vector3(0, 0, -1), origo: new THREE.Vector3(), nakyy: true };
+
+function sijaintiRuudulla(e) {
+  hiiri.x = (e.clientX / window.innerWidth) * 2 - 1;
+  hiiri.y = -(e.clientY / window.innerHeight) * 2 + 1;
+}
+function kaannaKatsetta(dx, dy) {
+  const k = camera.fov / window.innerHeight * RAD;
+  hiiri.kaanto += dx * k;
+  hiiri.nyokkays = clamp(hiiri.nyokkays + dy * k, -Math.PI / 2, Math.PI / 2);
+}
+function sormienKeski() {
+  let x = 0, y = 0;
+  for (const s of hiiri.sormet.values()) { x += s.x; y += s.y; }
+  const n = Math.max(1, hiiri.sormet.size);
+  return { x: x / n, y: y / n };
+}
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  if (!hiiri.paalla) return;
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* ei haittaa */ }
+  if (e.pointerType === 'touch') {
+    hiiri.sormet.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (hiiri.sormet.size === 1) {
+      sijaintiRuudulla(e); hiiri.suodin.uusi = true; hiiri.piirtaa = true; hiiri.piirtoAlku = nyt();
+    } else {
+      // Toinen sormi: siirry katseluun. Vahingossa alkanut lyhyt veto perutaan.
+      const lyhyt = hiiri.piirtaa && nyt() - hiiri.piirtoAlku < 0.25;
+      hiiri.piirtaa = false; hiiri.katsoo = true;
+      const oliVeto = !!tila.veto;
+      lopetaVeto();
+      if (lyhyt && oliVeto) kumoaVeto();
+    }
+    return;
+  }
+  sijaintiRuudulla(e);
+  if (e.button === 0) hiiri.piirtaa = true;
+  else { hiiri.katsoo = true; canvas.classList.add('katselu'); }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!hiiri.paalla) return;
+  if (e.pointerType === 'touch') {
+    const s = hiiri.sormet.get(e.pointerId);
+    if (!s) return;
+    const ennen = sormienKeski();
+    s.x = e.clientX; s.y = e.clientY;
+    if (hiiri.katsoo) { const nyk = sormienKeski(); kaannaKatsetta(nyk.x - ennen.x, nyk.y - ennen.y); }
+    else sijaintiRuudulla(e);
+    return;
+  }
+  if (hiiri.katsoo) kaannaKatsetta(e.movementX, e.movementY);
+  sijaintiRuudulla(e);
+});
+function irti(e) {
+  if (e.pointerType === 'touch') {
+    hiiri.sormet.delete(e.pointerId);
+    hiiri.piirtaa = false;
+    if (hiiri.sormet.size === 0) hiiri.katsoo = false;
+    return;
+  }
+  if (e.button === 0 || e.type === 'pointercancel') hiiri.piirtaa = false;
+  if (e.button !== 0 || e.type === 'pointercancel') { hiiri.katsoo = false; canvas.classList.remove('katselu'); }
+}
+canvas.addEventListener('pointerup', irti);
+canvas.addEventListener('pointercancel', irti);
+canvas.addEventListener('wheel', (e) => {
+  if (!hiiri.paalla) return;
+  e.preventDefault();
+  saadaEtaisyys(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0015));
+}, { passive: false });
+
+window.addEventListener('keydown', (e) => {
+  if (!hiiri.paalla || e.ctrlKey || e.metaKey || e.altKey) return;
+  const n = e.key.toLowerCase();
+  if (n.startsWith('arrow')) { hiiri.nappaimet.add(n); e.preventDefault(); return; }
+  if (e.repeat) return;
+  if (n === 'a') teeKumoa();
+  else if (n === 'b') vaihdaPaletti();
+  else if (n === 'x') vaihdaTyyppi();
+  else if (n === 'y') teePoista();
+  else if (n === 'e') hiiri.kasvattaa = true;
+  else if (n === 'escape') lopetaHiiritila();
+});
+window.addEventListener('keyup', (e) => {
+  const n = e.key.toLowerCase();
+  hiiri.nappaimet.delete(n);
+  if (n === 'e') hiiri.kasvattaa = false;
+});
+window.addEventListener('blur', () => { hiiri.nappaimet.clear(); hiiri.piirtaa = hiiri.katsoo = hiiri.kasvattaa = false; hiiri.sormet.clear(); });
+
+$('nKumoa').addEventListener('click', teeKumoa);
+$('nPaletti').addEventListener('click', vaihdaPaletti);
+$('nTyyppi').addEventListener('click', vaihdaTyyppi);
+$('nPoista').addEventListener('click', teePoista);
+$('nLopeta').addEventListener('click', () => lopetaHiiritila());
+{
+  const b = $('kasvata');
+  let napilla = false;
+  b.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); napilla = true; b.setPointerCapture(e.pointerId);
+    hiiri.x = 0; hiiri.y = 0.1;              // napista kasvatettaessa kohde on ruudun keskellä
+    hiiri.suodin.uusi = true;
+    hiiri.kasvattaa = true;
+  });
+  const loppu = () => { if (napilla) { napilla = false; hiiri.kasvattaa = false; } };
+  b.addEventListener('pointerup', loppu);
+  b.addEventListener('pointercancel', loppu);
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+for (const b of document.querySelectorAll('#palkki button')) b.addEventListener('click', () => canvas.focus({ preventScroll: true }));
+
+const _kq = new THREE.Quaternion();
+function paivitaHiiri(hetki, dt) {
+  const k = 1.4 * dt, n = hiiri.nappaimet;
+  if (n.has('arrowleft')) hiiri.kaanto += k;
+  if (n.has('arrowright')) hiiri.kaanto -= k;
+  if (n.has('arrowup')) hiiri.nyokkays = Math.min(hiiri.nyokkays + k, Math.PI / 2);
+  if (n.has('arrowdown')) hiiri.nyokkays = Math.max(hiiri.nyokkays - k, -Math.PI / 2);
+  camera.position.set(0, 0, 0);
+  camera.rotation.set(hiiri.nyokkays, hiiri.kaanto, 0, 'YXZ');
+  camera.updateMatrixWorld();
+
+  const s = hiiri.suodin;
+  s.raaka.set(hiiri.x, hiiri.y, 0.5).unproject(camera).sub(camera.position).normalize();
+  suodata(s, dt * 2.5);
+
+  if (hiiri.piirtaa && !hiiri.katsoo && !oikeaLukko) {
+    if (!tila.veto) { if (!aloitaVeto(s.suunta, hetki)) oikeaLukko = true; }
+    else { jatkaVetoa(s.suunta, hetki, dt); if (!tila.veto) oikeaLukko = true; }
+  } else { lopetaVeto(); if (!hiiri.piirtaa) oikeaLukko = false; }
+
+  if (hiiri.kasvattaa && !vasenLukko) {
+    if (!tila.kasvava && !aloitaKasvatus()) vasenLukko = true;
+    paivitaKasvatus(s.origo.set(0, 0, 0), s.suunta, dt);
+  } else {
+    if (tila.kasvava) { ilmoitaKappale(tila.kasvava); lopetaKasvatus(); }
+    if (!hiiri.kasvattaa) vasenLukko = false;
+  }
+
+  // Kynä oikeassa alakulmassa, kärki osoittaa tähtäimeen
+  const leveys = Math.min(camera.aspect, 1.6);
+  kyna.position.set(0.115 * leveys + 0.02, -0.15, -0.30).applyMatrix4(camera.matrixWorld);
+  _q.copy(s.suunta).multiplyScalar(1.6);
+  _kq.setFromUnitVectors(_z.set(0, 0, -1), _q.sub(kyna.position).normalize());
+  kyna.quaternion.copy(_kq);
+  kyna.visible = true;
+  vasen.visible = false;
+  paivitaTahtaimet(s, s, hetki);
+}
+
+/* ---------- 15. Tallennus selaimeen ---------- */
+const AVAIN = 'tahtikyna.teokset.v1';
+let tallennusOk = true;
+
+function lueTeokset() {
+  try {
+    const t = JSON.parse(localStorage.getItem(AVAIN) || '[]');
+    return Array.isArray(t) ? t : [];
+  } catch (e) { return []; }
+}
+function kirjoitaTeokset(lista) {
+  // Jos tila loppuu, luovu vanhimmista ja yritä uudelleen
+  while (true) {
+    try { localStorage.setItem(AVAIN, JSON.stringify(lista)); tallennusOk = true; return true; }
+    catch (e) { if (lista.length > 1) lista.pop(); else { tallennusOk = false; return false; } }
+  }
+}
+function merkitseMuutos() { tila.muuttunut = true; tila.tallennaKlo = nyt() + 1.2; }
+
+// Yksi tähti = 10 tavua: suunta 3 × 16 bittiä, väri 3 tavua, koko 1 tavu
+function pakkaaTahdet(n) {
+  const puskuri = new ArrayBuffer(n * 10), dv = new DataView(puskuri), tavut = new Uint8Array(puskuri);
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) dv.setInt16(i * 10 + k * 2, Math.round(clamp(tahti.suunta[i * 3 + k], -1, 1) * 32767), true);
+    for (let k = 0; k < 4; k++) tavut[i * 10 + 6 + k] = tahti.vari[i * 4 + k];
+  }
+  let s = '';
+  for (let i = 0; i < tavut.length; i += 8190) s += String.fromCharCode.apply(null, tavut.subarray(i, i + 8190));
+  return btoa(s);
+}
+function tallenna() {
+  if (!tila.muuttunut) return;
+  tila.muuttunut = false;
+  const n = pysyvatTahdet();
+  const muut = lueTeokset().filter((t) => t.id !== tila.teosId);
+  if (n === 0 && kappaleet.length === 0) {
+    if (tila.teosId) kirjoitaTeokset(muut);      // tyhjäksi kumottua teosta ei säilytetä
+    return;
+  }
+  if (!tila.teosId) tila.teosId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const vedot = tahti.vedot.slice();
+  if (tila.veto) vedot.push(n - tila.veto.alku);
+  const teos = {
+    id: tila.teosId, aika: Date.now(), n, vedot, tahdet: pakkaaTahdet(n),
+    kappaleet: kappaleet.map((k) => ({ t: k.tyyppi, s: k.siemen, r: +k.sade.toFixed(4), p: k.ryhma.position.toArray().map((v) => +v.toFixed(4)) }))
+  };
+  kirjoitaTeokset([teos, ...muut].slice(0, TALLENNUKSIA));
+}
+function tyhjenna() {
+  tila.veto = null; tila.kasvava = null;
+  viimeisteleSammuminen();
+  tahti.maara = 0; tahti.vedot = [];
+  for (const k of kappaleet.splice(0)) tuhoaKappale(k);
+  for (const k of poistuvat.splice(0)) tuhoaKappale(k);
+  tila.teosId = null; tila.muuttunut = false; tila.liuku = 0;
+}
+function avaaTeos(id) {
+  const t = lueTeokset().find((x) => x.id === id);
+  if (!t) return false;
+  tallenna();
+  tyhjenna();
+  try {
+    const s = atob(t.tahdet || ''), n = Math.min(Math.floor(s.length / 10), MAX_TAHDET);
+    const tavut = new Uint8Array(n * 10);
+    for (let i = 0; i < tavut.length; i++) tavut[i] = s.charCodeAt(i);
+    const dv = new DataView(tavut.buffer), hetki = nyt() + 0.3;
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) tahti.suunta[i * 3 + k] = dv.getInt16(i * 10 + k * 2, true) / 32767;
+      for (let k = 0; k < 4; k++) tahti.vari[i * 4 + k] = tavut[i * 10 + 6 + k];
+      tahti.tieto[i * 2] = Math.random();
+      tahti.tieto[i * 2 + 1] = hetki + (i / n) * 2.5;      // syttyvät piirtojärjestyksessä
+    }
+    tahti.maara = n;
+    tahti.vedot = (t.vedot || []).filter((x) => x > 0);
+    paivitaPuskurit(0, n);
+    for (const b of (t.kappaleet || [])) {
+      if (lkm(b.t) >= (b.t === 'aurinko' ? MAX_AURINGOT : MAX_PLANEETAT)) continue;
+      const k = luoKappale(b.t === 'aurinko' ? 'aurinko' : 'planeetta', b.s);
+      k.ryhma.position.fromArray(b.p);
+      k.sade = b.r;
+      kappaleet.push(k);
+    }
+    tila.teosId = t.id;
+    return true;
+  } catch (e) { console.warn('Teosta ei voitu avata', e); tyhjenna(); return false; }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) tallenna(); });
+window.addEventListener('pagehide', tallenna);
+
+/* ---------- 16. Pääsilmukka ---------- */
+let edellinen = nyt();
+let naytaAlku = true;
+
+function ruutu(_, kehys) {
+  const hetki = nyt();
+  const dt = clamp(hetki - edellinen, 0.0005, 0.1);
+  edellinen = hetki;
+  uAika.value = hetki;
+
+  const vr = renderer.xr.isPresenting;
+  if (!vr && !hiiri.paalla) return;
+
+  if (vr) {
+    const k = renderer.xr.getCamera().cameras[0];
+    if (k && k.viewport) tahtiMat.uniforms.uPuoliKorkeus.value = k.viewport.w / 2;
+  } else tahtiMat.uniforms.uPuoliKorkeus.value = canvas.height / 2;
+  _paa.setFromMatrixPosition(camera.matrixWorld);
+
+  if (vr) { if (kehys) paivitaVR(kehys, hetki, dt); }
+  else paivitaHiiri(hetki, dt);
+
+  for (const k of kappaleet) paivitaKappale(k, dt);
+  for (let i = poistuvat.length - 1; i >= 0; i--) {
+    const k = poistuvat[i];
+    k.sade = 0;
+    paivitaKappale(k, dt);
+    if (k.nayttoSade < 0.003) { tuhoaKappale(k); poistuvat.splice(i, 1); }
+  }
+
+  if (tila.sammuminen) {
+    const f = (hetki - tila.sammuminen.klo) / 0.35;
+    if (f >= 1) viimeisteleSammuminen(); else tahtiMat.uniforms.uSammu.value = f;
+  }
+  tahtiGeo.setDrawRange(0, tahti.maara);
+
+  // Nuppi näyttää seuraavan tähden värin
+  palettiVari(PALETIT[tila.paletti], tila.liuku, _vari);
+  kynaVari.x += (_vari[0] - kynaVari.x) * 0.15;
+  kynaVari.y += (_vari[1] - kynaVari.y) * 0.15;
+  kynaVari.z += (_vari[2] - kynaVari.z) * 0.15;
+  const nv = nuppi.material.uniforms.uVoima;
+  nv.value += ((tila.veto ? 1 : 0.35) - nv.value) * (1 - Math.exp(-dt * 12));
+  nuppiHehku.material.uniforms.uVoima.value = 0.3 + 0.6 * nv.value;
+
+  laput.oikea.paivita(kyna, hetki, dt);
+  laput.vasen.paivita(vasen, hetki, dt);
+
+  // Tallenna vasta kun kädet lepäävät, jotta piirto ei nyi
+  if (tila.muuttunut && hetki > tila.tallennaKlo && !tila.veto && !tila.kasvava) tallenna();
+
+  renderer.render(scene, camera);
+}
+
+function sovitaKoko() {
+  if (renderer.xr.isPresenting) return;
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+  camera.fov = NAKOKENTTA;
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', sovitaKoko);
+sovitaKoko();
+paivitaTyyppi();
+
+// Käännä varjostimet etukäteen, jotta ensimmäinen kappale ei nykäise kuvaa.
+{
+  const mallit = [luoKappale('aurinko', 1)];
+  const nahdyt = new Set();
+  for (let s = 1; nahdyt.size < 4 && s < 200; s++) {
+    const k = luoKappale('planeetta', s);
+    if (nahdyt.has(k.laji)) { tuhoaKappale(k); continue; }
+    nahdyt.add(k.laji); mallit.push(k);
+  }
+  const piilossa = [kyna, vasen, tahtain, kohde, laput.oikea.mesh, laput.vasen.mesh];
+  for (const o of piilossa) o.visible = true;
+  renderer.compile(scene, camera);
+  for (const o of piilossa) o.visible = false;
+  // Materiaaleja ei vapauteta, joten käännetyt ohjelmat pysyvät muistissa.
+  for (const k of mallit) scene.remove(k.ryhma);
+}
+
+/* ---------- 17. Aloitussivu ja VR-istunto ---------- */
+const nVR = $('nVR');
+let istunto = null;
+
+function paivitaAlku() {
+  const n = pysyvatTahdet();
+  const auki = n > 0 || kappaleet.length > 0;
+  $('nUusi').hidden = !auki;
+  const teokset = lueTeokset();
+  $('teokset').hidden = teokset.length === 0;
+  const lista = $('lista');
+  lista.textContent = '';
+  for (const t of teokset) {
+    const li = document.createElement('li');
+    const kuvaus = document.createElement('div');
+    kuvaus.className = 'kuvaus';
+    const aika = new Date(t.aika).toLocaleString('fi-FI', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    kuvaus.append(aika + ' ');
+    const tiedot = document.createElement('span');
+    const kpl = (t.kappaleet || []).length;
+    tiedot.textContent = `${(t.n || 0).toLocaleString('fi-FI')} tähteä` + (kpl ? `, ${kpl} ${kpl === 1 ? 'kappale' : 'kappaletta'}` : '');
+    kuvaus.append(tiedot);
+    const avaa = document.createElement('button');
+    avaa.type = 'button';
+    const onAuki = t.id === tila.teosId;
+    avaa.textContent = onAuki ? 'Auki' : 'Avaa';
+    avaa.disabled = onAuki;
+    avaa.addEventListener('click', () => {
+      $('ilmoitus').textContent = avaaTeos(t.id) ? 'Teos avattu. Jatka sitä VR-tilassa tai hiirellä.' : 'Teosta ei voitu avata.';
+      paivitaAlku();
+    });
+    const poista = document.createElement('button');
+    poista.type = 'button';
+    poista.textContent = 'Poista';
+    poista.addEventListener('click', () => {
+      if (poista.dataset.varma) {
+        if (t.id === tila.teosId) tyhjenna();
+        kirjoitaTeokset(lueTeokset().filter((x) => x.id !== t.id));
+        paivitaAlku();
+      } else {
+        poista.dataset.varma = '1';
+        poista.textContent = 'Poistetaanko varmasti?';
+        setTimeout(() => { delete poista.dataset.varma; poista.textContent = 'Poista'; }, 3000);
+      }
+    });
+    li.append(kuvaus, avaa, poista);
+    lista.append(li);
+  }
+}
+function avaaAlku() {
+  naytaAlku = true;
+  $('alku').hidden = false;
+  $('palkki').hidden = true;
+  $('vihje').hidden = true;
+  if (!tallennusOk) $('ilmoitus').textContent = 'Selain ei antanut tallentaa teosta. Se säilyy vain tämän sivun auki ollessa.';
+  paivitaAlku();
+  kaynnistaOtsikko();
+}
+function suljeAlku() {
+  naytaAlku = false;
+  $('alku').hidden = true;
+  $('ilmoitus').textContent = '';
+}
+$('nUusi').addEventListener('click', () => {
+  tallenna(); tyhjenna(); paivitaAlku();
+  $('ilmoitus').textContent = 'Taivas on tyhjä. Edellinen teos on tallessa alla.';
+  if (!tallennusOk) $('ilmoitus').textContent = 'Taivas on tyhjä.';
+});
+
+function aloitaHiiritila() {
+  suljeAlku();
+  sovitaKoko();
+  hiiri.paalla = true;
+  hiiri.suodin.uusi = true;
+  $('palkki').hidden = false;
+  $('vihje').hidden = false;
+  canvas.classList.add('piirtotila');
+  canvas.focus({ preventScroll: true });
+  const kosketus = matchMedia('(hover: none)').matches;
+  ilmoita('oikea', kosketus ? 'Piirrä yhdellä sormella, käännä katsetta kahdella' : 'Piirrä vasemmalla painikkeella, käännä katsetta oikealla', '', 6);
+}
+function lopetaHiiritila() {
+  if (!hiiri.paalla) return;
+  lopetaVeto(); lopetaKasvatus();
+  hiiri.paalla = false;
+  hiiri.piirtaa = hiiri.katsoo = hiiri.kasvattaa = false;
+  hiiri.sormet.clear(); hiiri.nappaimet.clear();
+  kyna.visible = tahtain.visible = kohde.visible = false;
+  canvas.classList.remove('piirtotila', 'katselu');
+  tallenna();
+  avaaAlku();
+}
+$('nHiiri').addEventListener('click', aloitaHiiritila);
+
+async function siirryVR() {
+  if (istunto) return;
+  nVR.disabled = true;
+  try {
+    const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['layers'] });
+    istunto = s;
+    s.addEventListener('end', vrLoppui);
+    s.addEventListener('visibilitychange', () => { if (s.visibilityState !== 'visible') { lopetaVeto(); lopetaKasvatus(); } });
+    await renderer.xr.setSession(s);
+    // Quest 2 tukee useita taajuuksia: pyydä 72 Hz
+    try {
+      if (s.supportedFrameRates && Array.from(s.supportedFrameRates).includes(72)) await s.updateTargetFrameRate(72);
+    } catch (e) { /* oletustaajuus kelpaa */ }
+    suljeAlku();
+    ohjain.oikea.uusi = ohjain.vasen.uusi = true;
+    // Avaruus on aluksi musta, joten ohje kulkee hetken ohjainten mukana
+    laput.oikea.nayta('Liipaisin sytyttää tähtiä', 'A kumoaa, B vaihtaa värit', 14);
+    laput.vasen.nayta('Liipaisin kasvattaa auringon', 'X vaihtaa, Y poistaa, sauva siirtää', 14);
+    kohdeNakyyKlo = nyt() + 8;
+  } catch (e) {
+    console.warn(e);
+    $('ilmoitus').textContent = 'VR-tila ei käynnistynyt. Yritä uudelleen tai käynnistä selain uudestaan.';
+    if (istunto) { try { await istunto.end(); } catch (x) { /* jo päättynyt */ } }
+  }
+  nVR.disabled = false;
+}
+function vrLoppui() {
+  istunto = null;
+  lopetaVeto(); lopetaKasvatus();
+  kyna.visible = vasen.visible = tahtain.visible = kohde.visible = false;
+  laput.oikea.loppuu = laput.vasen.loppuu = 0;
+  laput.oikea.mesh.visible = laput.vasen.mesh.visible = false;
+  tallenna();
+  setTimeout(() => { camera.position.set(0, 0, 0); camera.scale.set(1, 1, 1); sovitaKoko(); }, 0);
+  avaaAlku();
+}
+nVR.addEventListener('click', siirryVR);
+
+async function tarkistaVR() {
+  if (!window.isSecureContext) {
+    nVR.textContent = 'VR vaatii https-osoitteen';
+    $('ilmoitus').textContent = 'Avaa sivu https-alkuisesta osoitteesta, niin VR-tila toimii.';
+    return;
+  }
+  let tuki = false;
+  try { tuki = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) { tuki = false; }
+  nVR.disabled = !tuki;
+  nVR.textContent = tuki ? 'Siirry VR:ään' : 'VR-laseja ei löytynyt';
+}
+
+/* ---------- 18. Otsikko tähdillä ---------- */
+let otsikkoKaynnissa = false;
+function kaynnistaOtsikko() {
+  const c = $('otsikko'), g = c.getContext('2d');
+  let pisteet = [], leveys = 0;
+  function rakenna() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = c.clientWidth, H = c.clientHeight;
+    if (!W || !H) return;
+    leveys = W;
+    c.width = W * dpr; c.height = H * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const a = document.createElement('canvas');
+    a.width = W; a.height = H;
+    const ag = a.getContext('2d', { willReadFrequently: true });
+    let koko = H * 0.62;
+    const f = (k) => `300 ${k}px "Avenir Next", "Segoe UI", Ubuntu, "Helvetica Neue", sans-serif`;
+    ag.font = f(koko);
+    koko *= Math.min(1, (W - 48) / ag.measureText('Tähtikynä').width);
+    ag.font = f(koko);
+    ag.textBaseline = 'middle';
+    ag.fillText('Tähtikynä', 20, H * 0.52);
+    ag.lineWidth = koko * 0.012; ag.strokeText('Tähtikynä', 20, H * 0.52);
+    const d = ag.getImageData(0, 0, W, H).data, r = arpoja(7), ulos = [0, 0, 0];
+    pisteet = [];
+    const osumat = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 90) osumat.push(x, y);
+    const n = Math.min(osumat.length / 2, Math.round(osumat.length / 2 * 0.30));
+    for (let i = 0; i < n; i++) {
+      const k = Math.floor(r() * osumat.length / 2) * 2;
+      const x = osumat[k] + r() - 0.5, y = osumat[k + 1] + r() - 0.5;
+      const v = r() < 0.08 ? KULTA : palettiVari(PALETIT[0], x / W * 0.85, ulos);
+      const va = r() * 0.35, h = (q) => Math.round((q + (1 - q) * va) * 255);
+      pisteet.push({ x, y, s: 0.45 + Math.pow(r(), 5) * 1.7, v: `rgb(${h(v[0])},${h(v[1])},${h(v[2])})`, f: 3 + r() * 6, o: r() * 100 });
+    }
+  }
+  function piirra(ms) {
+    g.clearRect(0, 0, c.width, c.height);
+    const t = ms / 1000;
+    for (const p of pisteet) {
+      const w = Math.sin(t * p.f + p.o) * Math.sin(t * p.f * 0.61 + p.o * 1.7);
+      g.globalAlpha = 0.62 + 0.38 * w;
+      g.fillStyle = p.v;
+      g.beginPath(); g.arc(p.x, p.y, p.s, 0, 6.2832); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+  rakenna();
+  if (RAUHALLINEN) { piirra(1000); return; }
+  if (otsikkoKaynnissa) return;
+  otsikkoKaynnissa = true;
+  let viime = 0;
+  requestAnimationFrame(function silmukka(ms) {
+    if (!naytaAlku) { otsikkoKaynnissa = false; return; }
+    if (c.clientWidth !== leveys) rakenna();
+    if (ms - viime > 33) { piirra(ms); viime = ms; }
+    requestAnimationFrame(silmukka);
+  });
+}
+
+/* ---------- 19. Käyntiin ---------- */
+renderer.setAnimationLoop(ruutu);
+$('nHiiri').disabled = false;
+avaaAlku();
+await tarkistaVR();
+if (navigator.xr && navigator.xr.addEventListener) navigator.xr.addEventListener('devicechange', () => { if (!istunto) tarkistaVR(); });
+</script>
+</body>
+</html>
